@@ -52,7 +52,9 @@
   #art{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover}
   .artbar{display:flex;gap:10px;align-items:center;margin-top:12px}
   .artbar .grow{flex:1;font-family:var(--mono);font-size:11px;color:var(--dim)}
-  .reroll{padding:8px 14px;font-size:12px}
+  .traits{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .traits span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:11px;color:#b8b2a6;background:#0f0e0d}
+  .traits span b{color:#8f8a80;font-weight:400;margin-right:4px}
 
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   label{font-size:11px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
@@ -119,7 +121,7 @@
   <h1>把剩下 <em>656</em> 只<br>无聊猿铸完</h1>
   <p class="lede">
     合约里 0–9999 共一万个编号，已铸 9,344 只，剩 656 个空号。
-    这里把它们列出来，选中一个号、挑一张自己画的脸，付 30 WJ 直接写进合约。
+    这里把它们列出来，选中一个号，用的就是这一号原本该有的那张无聊猿原图，付 30 WJ 写进合约。
   </p>
   <div class="stats">
     <div class="stat"><div class="n" id="sSupply">—</div><div class="l">已铸造 / 10000</div></div>
@@ -133,8 +135,8 @@
     <div id="artWrap"><img id="art" alt="ape preview" /></div>
     <div class="artbar">
       <span class="grow" id="artMeta">编号 —</span>
-      <button class="btn reroll" id="rerollBtn">换一张脸</button>
     </div>
+    <div class="traits" id="traits"></div>
   </div>
 
   <div class="card">
@@ -169,11 +171,11 @@
 
 <div class="wrap foot">
   <div>合约 <code>0x6753a24b107Bc92af00a1F9995A6A6fbA6b12B73</code> · 费用 30 WJ（<code>eachPrice()</code>）· 收款/授权对象均为该合约</div>
-  <div>图片就在 <code>mint()</code> 的第二个参数里，是 base64 JPEG 字符串，写进链上存储后 <code>tokenURI()</code> 直接拼出来。所以这张脸是铸的时候就定死的。</div>
+  <div>图片就是这一号应有的无聊猿原图（250×250 JPEG，与已铸的 9,344 张同一张），base64 后写进 <code>mint()</code> 第二个参数。写进链上存储后 <code>tokenURI()</code> 直接拼出来。</div>
 </div>
 
 <script src="vendor/ethers.umd.min.js"></script>
-<script src="art.js"></script>
+<script src="traits.js"></script>
 <script>
 /* ============================================================
    配置
@@ -210,7 +212,7 @@ const WJ_ABI = [
    状态
    ============================================================ */
 const state = { connected:false, addr:"", provider:null, signer:null, c:null, wj:null,
-                id:null, seed:1, supply:0, price:30, img:null, busy:false, avail:null, checkedAt:0 };
+                id:null, supply:0, price:30, img:null, busy:false, avail:null, checkedAt:0 };
 
 const $ = id => document.getElementById(id);
 
@@ -271,7 +273,6 @@ function renderGrid(ids){
    ============================================================ */
 async function selectId(id){
   state.id = id;
-  state.seed = 1 + (hashOf(id, 99) % 5);
   $("tid").value = id;
   document.querySelectorAll(".cell").forEach(c=>{
     c.classList.toggle("on", Number(c.textContent) === id);
@@ -280,12 +281,38 @@ async function selectId(id){
   await checkStatus();
 }
 
+/* 图片 = 该编号原本那张无聊猿原图（250×250 JPEG，取自以太主网元数据），
+   放在 img/<id>.jpg。铸造时读成 base64 塞进 mint() 第二个参数。 */
+function imgUrl(id){ return "img/" + id + ".jpg"; }
+
+function renderTraits(id){
+  const box = $("traits"); box.innerHTML = "";
+  const t = (window.APE_TRAITS || {})[String(id)];
+  if(!t) return;
+  const order = ["Fur","Background","Clothes","Eyes","Mouth","Hat","Earring"];
+  order.forEach(k=>{
+    if(!t[k]) return;
+    const e = document.createElement("span");
+    e.innerHTML = `<b>${k}</b>${t[k]}`;
+    box.appendChild(e);
+  });
+}
+
 async function repaint(){
   if(state.id === null) return;
-  const out = await makeImage(state.id, state.seed);
-  state.img = out;
-  $("art").src = out.preview;
-  $("artMeta").textContent = `编号 ${state.id} · 种子 ${state.seed} · base64 ${out.base64.length} 字符`;
+  $("art").src = imgUrl(state.id);
+  renderTraits(state.id);
+  $("artMeta").textContent = `编号 ${state.id} · 原图 250×250 JPEG`;
+}
+
+/* 把原图读成 base64（浏览器内，同源，无跨域问题） */
+async function loadBase64(id){
+  const res = await fetch(imgUrl(id));
+  if(!res.ok) throw new Error("原图读取失败 " + res.status);
+  const buf = new Uint8Array(await res.arrayBuffer());
+  let bin = "";
+  for(let i=0; i<buf.length; i++) bin += String.fromCharCode(buf[i]);
+  return { base64: btoa(bin), bytes: buf.length };
 }
 
 /* ============================================================
@@ -394,8 +421,8 @@ async function doMint(){
       await tx1.wait();
       $("st1").className = "done";
     }
-    // 重新生成图片（保证是最新的那张脸）
-    const out = await makeImage(id, state.seed);
+    // 图片就是这一号原本那张原图
+    const out = await loadBase64(id);
     state.img = out;
     $("mintBtn").textContent = "第 2 笔：写入链上…";
     setStatus("", `正在 mint #${id}（图片 ${out.base64.length} 字符，gas 约 3–6M）。弹层可能较大，耐心等。`);
@@ -429,11 +456,6 @@ async function doMint(){
    ============================================================ */
 $("connectBtn").onclick = connect;
 $("mintBtn").onclick = doMint;
-$("rerollBtn").onclick = async ()=>{
-  if(state.id === null) return;
-  state.seed = (state.seed % 5) + 1;
-  await repaint();
-};
 $("pickBtn").onclick = ()=>{
   const v = parseInt($("tid").value, 10);
   if(isNaN(v) || v < 0 || v > 9999){ setStatus("bad", "编号只能是 0–9999。"); return; }
