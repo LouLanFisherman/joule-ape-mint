@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BoredApe 补铸通道 · Jouleverse</title>
+<style>
+  :root{
+    --bg:#0b0a09; --panel:#121110; --line:#242220; --txt:#f4f1ea; --dim:#8f8a80;
+    --gold:#f0a637; --ok:#3ddc97; --warn:#ffb84a; --bad:#ff6b6b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:"Helvetica Neue",Helvetica,Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  img,svg{display:block}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 22px}
+
+  header{position:sticky;top:0;z-index:50;background:rgba(11,10,9,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;gap:20px;height:66px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.14em;font-size:14px}
+  .brand .dotmark{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd98a,#e8922a 60%,#8b5310)}
+  .nav .sp{flex:1}
+  .btn{border:1px solid var(--line);background:#191715;color:var(--txt);padding:11px 18px;border-radius:999px;
+    font-size:13px;letter-spacing:.06em;font-weight:700;cursor:pointer;transition:.15s}
+  .btn:hover{border-color:#3d3833;background:#211e1b}
+  .btn.primary{background:var(--gold);border-color:var(--gold);color:#1a1206}
+  .btn.primary:hover{background:#ffb84a}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .wallet{font-family:var(--mono);font-size:12px;color:#c9c4b8;display:flex;align-items:center;gap:8px}
+  .wd{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 9px var(--ok)}
+  .wd.off{background:#555;box-shadow:none}
+
+  .hero{padding:52px 0 26px}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.24em;color:var(--dim);text-transform:uppercase}
+  h1{margin:14px 0 0;font-size:clamp(34px,5.4vw,62px);line-height:1.02;font-weight:900;letter-spacing:-.02em}
+  h1 em{font-style:normal;color:var(--gold)}
+  .lede{margin:18px 0 0;max-width:58ch;color:#b8b2a6;font-size:15px;line-height:1.75}
+  .stats{display:flex;gap:0;margin-top:30px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .stat{flex:1;padding:16px 0}
+  .stat .n{font-family:var(--mono);font-size:22px;font-weight:700}
+  .stat .l{font-size:11px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;margin-top:5px}
+
+  .main{display:grid;grid-template-columns:.9fr 1.1fr;gap:26px;padding:34px 0 10px;align-items:start}
+  .card{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:18px}
+  #artWrap{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#0f0e0d}
+  #art{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover}
+  .artbar{display:flex;gap:10px;align-items:center;margin-top:12px}
+  .artbar .grow{flex:1;font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .reroll{padding:8px 14px;font-size:12px}
+
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  label{font-size:11px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+  input[type=number]{width:130px;background:#0d0c0b;border:1px solid var(--line);border-radius:10px;color:#fff;
+    padding:11px 12px;font-family:var(--mono);font-size:15px;outline:0}
+  input[type=number]:focus{border-color:#4a443c}
+  .status{margin:14px 0 0;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#0f0e0d;
+    font-size:13px;line-height:1.7;color:#c9c4b8}
+  .status b{color:#fff}
+  .status.ok{border-color:rgba(61,220,151,.45);background:rgba(61,220,151,.07)}
+  .status.warn{border-color:rgba(255,184,74,.4);background:rgba(255,184,74,.07)}
+  .status.bad{border-color:rgba(255,107,107,.4);background:rgba(255,107,107,.07)}
+  .steps{margin:16px 0 0;padding:0;list-style:none;font-size:12px;color:var(--dim);line-height:1.9}
+  .steps li{padding-left:20px;position:relative}
+  .steps li::before{content:"";position:absolute;left:0;top:9px;width:8px;height:8px;border-radius:50%;background:#2b2723}
+  .steps li.done{color:#c9c4b8}
+  .steps li.done::before{background:var(--ok)}
+  .steps li.now{color:#fff}
+  .steps li.now::before{background:var(--gold)}
+
+  .gridsec{padding:26px 0 70px}
+  .grid-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .grid-head h2{margin:0;font-size:18px;font-weight:900;letter-spacing:.02em}
+  .grid-head .sp{flex:1}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+  .cell{border:1px solid var(--line);border-radius:10px;background:#100f0e;padding:9px 0;text-align:center;
+    font-family:var(--mono);font-size:12px;color:#cfc9bd;cursor:pointer;transition:.12s}
+  .cell:hover{border-color:#4a443c;color:#fff}
+  .cell.on{border-color:var(--gold);color:var(--gold);box-shadow:0 0 0 1px rgba(240,166,55,.35) inset}
+  .cell.gone{opacity:.32;text-decoration:line-through;cursor:default}
+  .foot{padding:0 0 60px;color:var(--dim);font-size:12px;line-height:1.9}
+  .foot code{font-family:var(--mono);color:#b8b2a6}
+  @media(max-width:820px){
+    .main{grid-template-columns:1fr}
+    .stats{flex-wrap:wrap}.stat{flex:1 1 50%;padding:14px 0}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="brand"><span class="dotmark"></span>BOREDAPE · 补铸通道</div>
+    <div class="sp"></div>
+    <div class="wallet"><span id="wdot" class="wd off"></span><span id="wlabel">未连接</span></div>
+    <button id="connectBtn" class="btn">连接钱包</button>
+  </div>
+</header>
+
+<div class="wrap hero">
+  <div class="kicker">Jouleverse · chainId 3666 · BoredApeClub</div>
+  <h1>把剩下 <em>656</em> 只<br>无聊猿铸完</h1>
+  <p class="lede">
+    合约里 0–9999 共一万个编号，已铸 9,344 只，剩 656 个空号。
+    这里把它们列出来，选中一个号、挑一张自己画的脸，付 30 WJ 直接写进合约。
+  </p>
+  <div class="stats">
+    <div class="stat"><div class="n" id="sSupply">—</div><div class="l">已铸造 / 10000</div></div>
+    <div class="stat"><div class="n" id="sLeft">—</div><div class="l">剩余可铸</div></div>
+    <div class="stat"><div class="n" id="sPrice">—</div><div class="l">每只费用 (WJ)</div></div>
+  </div>
+</div>
+
+<div class="wrap main">
+  <div class="card">
+    <div id="artWrap"><img id="art" alt="ape preview" /></div>
+    <div class="artbar">
+      <span class="grow" id="artMeta">编号 —</span>
+      <button class="btn reroll" id="rerollBtn">换一张脸</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label for="tid">编号</label>
+      <input id="tid" type="number" min="0" max="9999" placeholder="例如 1082" />
+      <button class="btn" id="pickBtn">查空号</button>
+      <button class="btn" id="randBtn">随机一个空号</button>
+    </div>
+    <div class="status" id="st">连接钱包后可以开始。数字 0–9999，只能填还没人铸过的号。</div>
+    <ul class="steps" id="steps">
+      <li id="st1">第一步：WJ 授权 30（只需一次，approve）</li>
+      <li id="st2">第二步：mint(tokenId, 图片)，把这只猿写进合约</li>
+      <li id="st3">完成后这只猿归你的钱包，可在 jscan 查到</li>
+    </ul>
+    <div class="row" style="margin-top:16px">
+      <button class="btn primary" id="mintBtn" disabled>连接钱包后铸造</button>
+      <a class="btn" target="_blank" id="scanLink" style="display:none">在浏览器查看</a>
+    </div>
+  </div>
+</div>
+
+<div class="wrap gridsec">
+  <div class="grid-head">
+    <h2>656 个空号</h2>
+    <span style="color:var(--dim);font-size:12px">点数字直接选中</span>
+    <span class="sp"></span>
+    <button class="btn" id="refreshBtn">重新读链</button>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="wrap foot">
+  <div>合约 <code>0x6753a24b107Bc92af00a1F9995A6A6fbA6b12B73</code> · 费用 30 WJ（<code>eachPrice()</code>）· 收款/授权对象均为该合约</div>
+  <div>图片就在 <code>mint()</code> 的第二个参数里，是 base64 JPEG 字符串，写进链上存储后 <code>tokenURI()</code> 直接拼出来。所以这张脸是铸的时候就定死的。</div>
+</div>
+
+<script src="vendor/ethers.umd.min.js"></script>
+<script src="art.js"></script>
+<script>
+/* ============================================================
+   配置
+   ============================================================ */
+const CFG = {
+  chainId: 3666,
+  chainName: "Jouleverse",
+  rpc: "https://rpc.jnsdao.com:8503",
+  symbol: "J",
+  contract: "0x6753a24b107Bc92af00a1F9995A6A6fbA6b12B73",
+  wj: "0x7fba9BB966189Db8C4fE33B7bf67Bfa24203c6AD",
+  explorer: "https://jscan.jnsdao.com/#/address/"
+};
+
+// 656 个空号（链上 getLogs 全量扫 Transfer 得到，可用「重新读链」刷新）
+const UNMINTED = [1082, 1144, 1153, 1158, 1161, 1170, 1220, 1228, 1254, 1259, 1287, 1291, 1316, 1345, 1347, 1355, 1373, 1376, 1398, 1399, 1403, 1408, 1411, 1413, 1419, 1422, 1427, 1431, 1448, 1457, 1458, 1461, 1463, 1472, 1484, 1506, 1535, 1537, 1553, 1568, 1583, 1588, 1591, 1604, 1625, 1641, 1642, 1664, 1678, 1686, 1692, 1696, 1722, 1740, 1741, 1743, 1777, 1782, 1795, 1804, 1807, 1820, 1827, 1847, 1849, 1853, 1870, 1874, 1924, 1936, 1948, 1992, 1993, 1994, 2075, 2086, 2112, 2113, 2127, 2138, 2145, 2148, 2154, 2158, 2164, 2176, 2182, 2193, 2209, 2210, 2216, 2225, 2239, 2245, 2260, 2274, 2297, 2305, 2311, 2314, 2318, 2330, 2336, 2358, 2385, 2405, 2406, 2426, 2430, 2437, 2443, 2477, 2493, 2605, 2607, 2622, 2625, 2631, 2678, 2679, 2681, 2700, 2704, 2710, 2714, 2719, 2735, 2796, 2798, 2817, 2825, 2831, 2845, 2851, 2894, 2895, 2919, 2962, 2978, 2981, 3014, 3029, 3031, 3033, 3034, 3035, 3037, 3066, 3076, 3082, 3083, 3088, 3095, 3116, 3139, 3143, 3171, 3242, 3247, 3277, 3285, 3300, 3302, 3313, 3327, 3348, 3358, 3369, 3421, 3424, 3444, 3452, 3457, 3458, 3486, 3511, 3516, 3518, 3567, 3575, 3587, 3596, 3647, 3669, 3725, 3742, 3753, 3764, 3767, 3769, 3784, 3789, 3794, 3796, 3820, 3822, 3831, 3842, 3846, 3854, 3871, 3901, 3910, 3921, 3925, 3946, 3957, 3966, 3972, 3984, 3988, 4020, 4032, 4034, 4040, 4053, 4095, 4099, 4117, 4119, 4128, 4132, 4141, 4143, 4157, 4163, 4171, 4182, 4191, 4192, 4197, 4225, 4226, 4229, 4234, 4272, 4274, 4283, 4285, 4295, 4301, 4304, 4313, 4316, 4325, 4326, 4344, 4354, 4362, 4373, 4379, 4382, 4384, 4423, 4426, 4431, 4434, 4436, 4441, 4442, 4443, 4446, 4452, 4455, 4471, 4480, 4487, 4494, 4521, 4554, 4560, 4576, 4577, 4589, 4590, 4609, 4611, 4624, 4626, 4645, 4658, 4673, 4675, 4677, 4686, 4690, 4696, 4697, 4698, 4709, 4748, 4750, 4758, 4769, 4784, 4786, 4788, 4791, 4811, 4826, 4829, 4836, 4839, 4842, 4845, 4853, 4858, 4861, 4871, 4880, 4923, 4929, 4931, 4932, 4938, 4978, 4995, 4998, 5001, 5002, 5018, 5028, 5041, 5045, 5057, 5104, 5109, 5122, 5128, 5134, 5136, 5140, 5143, 5152, 5155, 5157, 5160, 5175, 5226, 5264, 5272, 5281, 5284, 5286, 5302, 5349, 5355, 5385, 5392, 5401, 5403, 5424, 5439, 5445, 5461, 5465, 5472, 5473, 5476, 5481, 5483, 5489, 5521, 5529, 5534, 5550, 5573, 5574, 5579, 5617, 5629, 5643, 5659, 5664, 5666, 5684, 5697, 5698, 5717, 5726, 5730, 5735, 5766, 5770, 5791, 5817, 5825, 5843, 5859, 5891, 5897, 5899, 5916, 5935, 5940, 5941, 5993, 6003, 6017, 6018, 6020, 6052, 6056, 6070, 6076, 6085, 6107, 6110, 6116, 6126, 6166, 6174, 6181, 6184, 6190, 6200, 6203, 6210, 6214, 6248, 6290, 6294, 6298, 6309, 6310, 6351, 6357, 6395, 6434, 6439, 6447, 6482, 6522, 6525, 6531, 6549, 6582, 6594, 6618, 6620, 6651, 6652, 6658, 6692, 6741, 6765, 6767, 6795, 6828, 6862, 6926, 6935, 6939, 6963, 6996, 6998, 7005, 7040, 7051, 7056, 7126, 7151, 7154, 7173, 7179, 7180, 7183, 7185, 7196, 7202, 7240, 7247, 7251, 7283, 7291, 7313, 7325, 7329, 7336, 7351, 7373, 7376, 7378, 7389, 7396, 7404, 7432, 7437, 7445, 7463, 7475, 7487, 7541, 7549, 7554, 7571, 7577, 7601, 7614, 7618, 7620, 7622, 7626, 7643, 7644, 7645, 7650, 7651, 7662, 7664, 7666, 7680, 7689, 7693, 7702, 7717, 7767, 7782, 7788, 7790, 7837, 7843, 7853, 7862, 7865, 7889, 7936, 7957, 7963, 7994, 8004, 8021, 8028, 8048, 8051, 8054, 8061, 8075, 8122, 8123, 8124, 8130, 8134, 8163, 8167, 8188, 8192, 8199, 8200, 8210, 8242, 8248, 8258, 8264, 8278, 8293, 8305, 8310, 8312, 8347, 8368, 8370, 8389, 8403, 8446, 8449, 8460, 8466, 8470, 8473, 8508, 8530, 8591, 8595, 8603, 8620, 8625, 8626, 8659, 8682, 8691, 8695, 8712, 8745, 8769, 8770, 8908, 8938, 9009, 9021, 9033, 9064, 9081, 9090, 9092, 9097, 9103, 9119, 9132, 9141, 9184, 9191, 9216, 9221, 9222, 9235, 9242, 9244, 9245, 9276, 9285, 9300, 9307, 9319, 9321, 9345, 9357, 9364, 9399, 9403, 9407, 9447, 9453, 9468, 9476, 9477, 9509, 9551, 9555, 9571, 9581, 9589, 9615, 9629, 9642, 9644, 9651, 9654, 9657, 9661, 9674, 9675, 9678, 9689, 9698, 9731, 9744, 9746, 9747, 9765, 9778, 9780, 9791, 9795, 9842, 9844];
+
+const ABI = [
+  "function mint(uint256 tokenId, string image)",
+  "function tokenURI(uint256) view returns (string)",
+  "function totalSupply() view returns (uint256)",
+  "function eachPrice() view returns (uint256)",
+  "function ownerOf(uint256) view returns (address)",
+  "function balanceOf(address) view returns (uint256)",
+  "function junks(uint256) view returns (string)"
+];
+const WJ_ABI = [
+  "function allowance(address,address) view returns (uint256)",
+  "function approve(address,uint256) returns (bool)",
+  "function balanceOf(address) view returns (uint256)"
+];
+
+/* ============================================================
+   状态
+   ============================================================ */
+const state = { connected:false, addr:"", provider:null, signer:null, c:null, wj:null,
+                id:null, seed:1, supply:0, price:30, img:null, busy:false, avail:null, checkedAt:0 };
+
+const $ = id => document.getElementById(id);
+
+async function readChain(){
+  const p = new ethers.JsonRpcProvider(CFG.rpc, CFG.chainId, { staticNetwork:true });
+  const c = new ethers.Contract(CFG.contract, ABI, p);
+  try{
+    const sup = Number(await c.totalSupply());
+    const pr  = Number(ethers.formatEther(await c.eachPrice()));
+    state.supply = sup; state.price = pr;
+    $("sSupply").textContent = sup.toLocaleString();
+    $("sLeft").textContent = (10000 - sup).toLocaleString();
+    $("sPrice").textContent = pr;
+  }catch(e){ console.log("read error", e.shortMessage || e.message); }
+}
+
+async function refreshAvailable(force){
+  // 656 空号名单是「截至 block 6157836 的链上事实」。之后只要盯新增的 mint 日志就够了，
+  // 一秒内能扫完；比逐个 ownerOf 快 60 倍。
+  if(!force && state.checkedAt && Date.now() - state.checkedAt < 30000){
+    return state.avail;
+  }
+  const p = new ethers.JsonRpcProvider(CFG.rpc, CFG.chainId, { staticNetwork:true, batchMaxCount:1 });
+  const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+  const ZERO = "0x" + "0".repeat(64);
+  try{
+    const logs = await p.getLogs({
+      address: CFG.contract,
+      fromBlock: 6157837,
+      toBlock: "latest",
+      topics: [TRANSFER, ZERO]
+    });
+    const gone = new Set(logs.map(l => Number(BigInt(l.topics[3]))));
+    state.avail = UNMINTED.filter(id => !gone.has(id));
+    state.checkedAt = Date.now();
+    renderGrid(state.avail);
+    $("sLeft").textContent = state.avail.length.toLocaleString();
+    return state.avail;
+  }catch(e){
+    console.log("refresh error", e.shortMessage || e.message);
+    return state.avail || UNMINTED;
+  }
+}
+
+function renderGrid(ids){
+  const g = $("grid"); g.innerHTML = "";
+  ids.forEach(id=>{
+    const d = document.createElement("div");
+    d.className = "cell" + (state.id === id ? " on" : "");
+    d.textContent = id;
+    d.onclick = ()=> selectId(id);
+    g.appendChild(d);
+  });
+}
+
+/* ============================================================
+   预览
+   ============================================================ */
+async function selectId(id){
+  state.id = id;
+  state.seed = 1 + (hashOf(id, 99) % 5);
+  $("tid").value = id;
+  document.querySelectorAll(".cell").forEach(c=>{
+    c.classList.toggle("on", Number(c.textContent) === id);
+  });
+  await repaint();
+  await checkStatus();
+}
+
+async function repaint(){
+  if(state.id === null) return;
+  const out = await makeImage(state.id, state.seed);
+  state.img = out;
+  $("art").src = out.preview;
+  $("artMeta").textContent = `编号 ${state.id} · 种子 ${state.seed} · base64 ${out.base64.length} 字符`;
+}
+
+/* ============================================================
+   钱包
+   ============================================================ */
+async function connect(){
+  if(!window.ethereum){
+    setStatus("bad", "没检测到钱包。请用装了 MetaMask / OKX / Bitget 的浏览器打开，或手动加自定义 RPC：chainId 3666，RPC " + CFG.rpc);
+    return;
+  }
+  try{ await window.ethereum.request({ method:"eth_requestAccounts" }); }catch(e){ return; }
+  const p = new ethers.BrowserProvider(window.ethereum);
+  let net = await p.getNetwork();
+  if(Number(net.chainId) !== CFG.chainId){
+    try{
+      await window.ethereum.request({ method:"wallet_switchEthereumChain", params:[{ chainId:"0x"+CFG.chainId.toString(16) }] });
+    }catch(e){
+      await window.ethereum.request({ method:"wallet_addEthereumChain", params:[{
+        chainId:"0x"+CFG.chainId.toString(16),
+        chainName:CFG.chainName,
+        nativeCurrency:{ name:CFG.symbol, symbol:CFG.symbol, decimals:18 },
+        rpcUrls:[CFG.rpc]
+      }]});
+    }
+    net = await p.getNetwork();
+  }
+  state.provider = p;
+  state.signer = await p.getSigner();
+  state.addr = await state.signer.getAddress();
+  state.c = new ethers.Contract(CFG.contract, ABI, state.signer);
+  state.wj = new ethers.Contract(CFG.wj, WJ_ABI, state.signer);
+  state.connected = true;
+  $("wdot").classList.remove("off");
+  $("wlabel").textContent = state.addr.slice(0,6) + "…" + state.addr.slice(-4);
+  $("connectBtn").textContent = "已连接";
+  $("mintBtn").disabled = !(state.id !== null);
+  $("mintBtn").textContent = "铸造 " + state.price + " WJ";
+  await checkStatus();
+}
+
+function setStatus(kind, html){
+  const el = $("st");
+  el.className = "status" + (kind ? " " + kind : "");
+  el.innerHTML = html;
+}
+
+async function checkStatus(){
+  if(state.id === null) return;
+  const id = state.id;
+  // 是否已经在 656 名单里
+  const inList = UNMINTED.includes(id);
+  const p = new ethers.JsonRpcProvider(CFG.rpc, CFG.chainId, { staticNetwork:true });
+  const c = new ethers.Contract(CFG.contract, ABI, p);
+  let owner = null;
+  try{ owner = await c.ownerOf(id); }catch(e){}
+  if(owner){
+    setStatus("warn", `<b>#${id} 已经被铸掉了</b>（持有人 <span style="font-family:var(--mono)">${owner.slice(0,6)}…${owner.slice(-4)}</span>）。换一个空号吧。`);
+    $("mintBtn").disabled = true;
+    return;
+  }
+  if(!inList){
+    setStatus("warn", `#${id} 不在 656 空号名单里，但链上查不到主人（可能刚被铸、节点有延迟）。先换一个吧。`);
+    $("mintBtn").disabled = true;
+    return;
+  }
+  if(!state.connected){
+    setStatus("", `<b>#${id} 是空号</b>，可以铸。先连钱包。`);
+    $("mintBtn").disabled = true;
+    return;
+  }
+  const [wjBal, allow] = await Promise.all([
+    state.wj ? state.wj.balanceOf(state.addr) : Promise.resolve(0n),
+    state.wj ? state.wj.allowance(state.addr, CFG.contract) : Promise.resolve(0n)
+  ]);
+  const need = ethers.parseEther(String(state.price));
+  const balOk = wjBal >= need;
+  const allowOk = allow >= need;
+  let html = `<b>#${id} 是空号</b>，可以铸。<br>
+    WJ 余额 <span style="font-family:var(--mono)">${Number(ethers.formatEther(wjBal)).toFixed(2)}</span>　
+    授权额度 <span style="font-family:var(--mono)">${Number(ethers.formatEther(allow)).toFixed(2)}</span>　
+    需要 <span style="font-family:var(--mono)">${state.price}</span>`;
+  if(!balOk) html += `<br><span style="color:var(--bad)">WJ 不够，先去做 WJ 或者换号。</span>`;
+  setStatus(balOk ? (allowOk ? "ok" : "warn") : "bad", html);
+  $("mintBtn").disabled = state.busy || !balOk;
+  $("mintBtn").textContent = allowOk ? `铸造 ${state.price} WJ` : `授权并铸造 ${state.price} WJ`;
+  $("st1").className = allowOk ? "done" : "now";
+  $("st2").className = allowOk ? "now" : "";
+  $("st3").className = "";
+}
+
+/* ============================================================
+   铸造
+   ============================================================ */
+async function doMint(){
+  if(state.busy || state.id === null) return;
+  state.busy = true;
+  $("mintBtn").disabled = true;
+  try{
+    const id = state.id;
+    const need = ethers.parseEther(String(state.price));
+    const allow = await state.wj.allowance(state.addr, CFG.contract);
+    if(allow < need){
+      $("mintBtn").textContent = "第 1 笔：授权中…";
+      setStatus("", "正在发起 WJ 授权（approve 30 WJ），在钱包里点确认。");
+      const tx1 = await state.wj.approve(CFG.contract, need);
+      await tx1.wait();
+      $("st1").className = "done";
+    }
+    // 重新生成图片（保证是最新的那张脸）
+    const out = await makeImage(id, state.seed);
+    state.img = out;
+    $("mintBtn").textContent = "第 2 笔：写入链上…";
+    setStatus("", `正在 mint #${id}（图片 ${out.base64.length} 字符，gas 约 3–6M）。弹层可能较大，耐心等。`);
+    const tx2 = await state.c.mint(id, out.base64);
+    await tx2.wait();
+    $("st2").className = "done";
+    $("st3").className = "done";
+    setStatus("ok", `<b>铸成了！#${id}</b> 已经是你的了。<br>
+      交易 <span style="font-family:var(--mono)">${tx2.hash.slice(0,10)}…</span>
+      <a href="${CFG.explorer}${CFG.contract}" target="_blank" style="text-decoration:underline">在 jscan 看</a>`);
+    $("scanLink").style.display = "inline-block";
+    $("scanLink").href = "https://jscan.jnsdao.com/#/address/" + CFG.contract;
+    await readChain();
+    await refreshAvailable(true);
+    $("tid").value = "";
+    state.id = null;
+    $("mintBtn").textContent = "选一个空号";
+  }catch(e){
+    console.log(e);
+    const msg = (e.info && e.info.error && (e.info.error.message || e.info.error.data)) || e.shortMessage || e.message || "未知错误";
+    setStatus("bad", "失败：" + String(msg).slice(0,300));
+    $("mintBtn").textContent = "重试铸造";
+    $("mintBtn").disabled = false;
+  }finally{
+    state.busy = false;
+  }
+}
+
+/* ============================================================
+   初始化
+   ============================================================ */
+$("connectBtn").onclick = connect;
+$("mintBtn").onclick = doMint;
+$("rerollBtn").onclick = async ()=>{
+  if(state.id === null) return;
+  state.seed = (state.seed % 5) + 1;
+  await repaint();
+};
+$("pickBtn").onclick = ()=>{
+  const v = parseInt($("tid").value, 10);
+  if(isNaN(v) || v < 0 || v > 9999){ setStatus("bad", "编号只能是 0–9999。"); return; }
+  selectId(v);
+};
+$("tid").addEventListener("keydown", (e)=>{ if(e.key === "Enter") $("pickBtn").click(); });
+$("randBtn").onclick = ()=>{
+  const pool = (state.avail && state.avail.length) ? state.avail : UNMINTED;
+  const id = pool[Math.floor(Math.random()*pool.length)];
+  selectId(id);
+};
+$("refreshBtn").onclick = async ()=>{
+  $("refreshBtn").textContent = "读取中…";
+  await readChain();
+  await refreshAvailable(true);
+  $("refreshBtn").textContent = "重新读链";
+};
+
+(async function init(){
+  renderGrid(UNMINTED);
+  const first = UNMINTED[0];
+  selectId(first);                 // 先把图/状态画出来，别等 656 次调用
+  await readChain();
+  refreshAvailable();              // 后台复核，扫完自己重绘
+})();
+</script>
+</body>
+</html>
