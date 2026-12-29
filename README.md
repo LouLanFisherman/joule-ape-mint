@@ -1,6 +1,6 @@
 # 无聊猿补铸通道（656 个空号）
 
-`index.html` + `art.js`，纯静态两个文件，不用服务器。
+`index.html` + `traits.js` + `img/<编号>.jpg`（656 张原图），纯静态，不用服务器。
 
 ## 为什么能补铸
 
@@ -22,9 +22,9 @@
 
 - 656 个空号硬编码（截至 block 6157836 的链上事实），进页面后只扫 `Transfer(0x0, …)` 新日志
   来剔除已被补掉的号 —— 一次 `getLogs` ~0.7s，比 656 次 `ownerOf`（60s）快很多
-- 编号墙点一下 → 按 `hash(id, seed)` 现场生成一张 250×250 猿脸
-  （SVG → canvas → JPEG q0.82 → base64，约 9–13KB，和链上原图量级一致）
-- `换一张` 在 5 个种子里轮
+- 编号墙点一下 → 展示**这一号原本那张无聊猿原图**（250×250 JPEG）
+  + 该号的属性标签（Fur / Background / Clothes / Eyes / Mouth / Hat / Earring）
+- 铸造时 `fetch('img/<id>.jpg')` 读成 base64（约 9–16KB）塞进 `mint()` 第二个参数
 - 状态栏实时比 `WJ.balanceOf` / `WJ.allowance`，按钮在
   `授权并铸造 30 WJ` / `铸造 30 WJ` 之间自动切
 - 没装小狐狸的会引导 `wallet_addEthereumChain`（chainId 0xe52 / 3666）
@@ -50,8 +50,14 @@ Cloudflare Pages / Vercel 拖这个文件夹即可，绑自有域名（建议 `m
 `CFG.rpc` 用 `https://rpc.jnsdao.com:8503`，人多再自建节点。
 ethers 已下载到 `vendor/ethers.umd.min.js`（6.18，526KB），离线也能跑。
 
+## 图片来源
+
+656 张 `img/<id>.jpg` 是从以太坊主网 BAYC 合约（`0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d`）
+的 `tokenURI(id)` → IPFS 元数据 → `image` 取下的官方原图（631×631 PNG），
+缩到 250×250 后按 JPEG q78 重编码（与链上既存 9,344 张同样的 250×250 JPEG 规格，base64 9–16KB）。
+属性表 `traits.js` 同样来自元数据，用于页面展示。
+
 ## 已知
 
-- 生成的图是简笔插画风，不是原版 250×250 写实插画风；要更像原版得换 art.js 的绘图管线
 - 一次只能铸一枚；批量铸造没做
 - 页面不检查 `mint` 是否被 owner 加了开关 —— 目前链上没有这个开关
