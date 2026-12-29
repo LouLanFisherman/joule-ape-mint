@@ -29,6 +29,14 @@
   `授权并铸造 30 WJ` / `铸造 30 WJ` 之间自动切
 - 没装小狐狸的会引导 `wallet_addEthereumChain`（chainId 0xe52 / 3666）
 
+## 线上地址（已部署）
+
+https://loulanfisherman.github.io/joule-ape-mint/
+
+仓库：`LouLanFisherman/joule-ape-mint`（GitHub Pages，main / 根目录，仓库里有 `.nojekyll`）。
+ethers 已自托管到 `vendor/ethers.umd.min.js`（6.18，526KB），页面不再依赖 CDN。
+要换自有域名：仓库根放 `CNAME` 写域名 + DNS 加 CNAME 指 `loulanfisherman.github.io`。
+
 ## 本地预览
 
 ```bash
@@ -40,7 +48,7 @@ cd ~/.openclaw/workspace/JouleApe/mint && python3 -m http.server 8909
 
 Cloudflare Pages / Vercel 拖这个文件夹即可，绑自有域名（建议 `mint.<域名>`）。
 `CFG.rpc` 用 `https://rpc.jnsdao.com:8503`，人多再自建节点。
-ethers 现在走 CDN（`cdn.jsdelivr.net`），要长期稳就下载到本地同目录。
+ethers 已下载到 `vendor/ethers.umd.min.js`（6.18，526KB），离线也能跑。
 
 ## 已知
 
