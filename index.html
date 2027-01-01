@@ -103,9 +103,11 @@
   .sec-head p{margin:8px 0 0;color:var(--dim);font-size:14px;max-width:60ch;line-height:1.7}
   .grid-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
   .grid-head .sp{flex:1}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
-  .cell{border:1px solid var(--line);border-radius:3px;background:#fff;padding:11px 0;text-align:center;
-    font-family:var(--mono);font-size:12px;color:var(--ink-2);cursor:pointer;transition:.12s}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+  .cell{border:1px solid var(--line);border-radius:3px;background:#fff;padding:6px 6px 7px;text-align:center;
+    font-family:var(--mono);font-size:11px;color:var(--ink-2);cursor:pointer;transition:.12s;overflow:hidden}
+  .cell img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:2px;background:#f6f3f0;margin-bottom:5px}
+  .cell span{display:block;line-height:1}
   .cell:hover{border-color:var(--ink);color:var(--ink);transform:translateY(-1px)}
   .cell.on{border-color:var(--rose);color:var(--rose);box-shadow:0 0 0 1px var(--rose) inset;font-weight:700}
   .cell.gone{opacity:.3;text-decoration:line-through;cursor:default}
@@ -126,7 +128,7 @@
     .stats{flex-wrap:wrap;max-width:none}
     .stat{flex:1 1 50%;padding:12px 0}
     .brand{font-size:11px;letter-spacing:.1em}
-    .grid{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
     input[type=number]{width:118px}
   }
 </style>
@@ -323,7 +325,14 @@ function renderGrid(ids){
   ids.forEach(id=>{
     const d = document.createElement("div");
     d.className = "cell" + (state.id === id ? " on" : "");
-    d.textContent = id;
+    d.dataset.id = id;
+    const im = document.createElement("img");
+    im.loading = "lazy"; im.decoding = "async"; im.alt = "";
+    im.src = imgUrl(id);
+    im.onerror = ()=>{ im.style.visibility = "hidden"; };
+    const s = document.createElement("span");
+    s.textContent = id;
+    d.append(im, s);
     d.onclick = ()=> selectId(id);
     g.appendChild(d);
   });
@@ -336,7 +345,7 @@ async function selectId(id){
   state.id = id;
   $("tid").value = id;
   document.querySelectorAll(".cell").forEach(c=>{
-    c.classList.toggle("on", Number(c.textContent) === id);
+    c.classList.toggle("on", Number(c.dataset.id) === id);
   });
   await repaint();
   await checkStatus();
