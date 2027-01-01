@@ -266,10 +266,70 @@ const WJ_ABI = [
    状态
    ============================================================ */
 const state = { connected:false, addr:"", provider:null, signer:null, c:null, wj:null,
+                ro:null, wjRo:null, cRo:null,
                 id:null, supply:0, price:30, img:null, busy:false, avail:null, checkedAt:0 };
 
 const $ = id => document.getElementById(id);
 const setTxt = (id, v) => { const e = $(id); if(e) e.textContent = v; };
+
+/* ------------------------------------------------------------
+   只读通道：所有 view 调用（allowance / balanceOf / ownerOf / totalSupply）
+   走页面自己的 JsonRpcProvider，不走钱包内置 RPC。
+   钱包 RPC（MetaMask 转发的那个节点）会偶发 -32603 missing revert data，
+   之前整个铸造流程就卡在第一步 allowance 上。
+   ------------------------------------------------------------ */
+function roProvider(){
+  if(!state.ro){
+    state.ro = new ethers.JsonRpcProvider(CFG.rpc, CFG.chainId, { staticNetwork:true, batchMaxCount:1 });
+  }
+  return state.ro;
+}
+function roContracts(){
+  if(!state.cRo){
+    state.cRo = new ethers.Contract(CFG.contract, ABI, roProvider());
+    state.wjRo = new ethers.Contract(CFG.wj, WJ_ABI, roProvider());
+  }
+  return { c: state.cRo, wj: state.wjRo };
+}
+async function withRetry(fn, tries){
+  tries = tries || 3;
+  let last;
+  for(let i=0;i<tries;i++){
+    try{ return await fn(); }catch(e){ last = e; await new Promise(r=>setTimeout(r, 400*(i+1))); }
+  }
+  throw last;
+}
+/* 先只读节点，失败再退回钱包节点，再失败抛错 */
+async function readBoth(kind, args){
+  const cs = roContracts();
+  const roCall = () => kind === "wj"
+      ? (args === "allowance" ? cs.wj.allowance(state.addr, CFG.contract)
+         : args === "balanceOf" ? cs.wj.balanceOf(state.addr)
+         : cs.wj[args](...[]))
+      : cs.c[args]();
+  try{ return await withRetry(roCall, 3); }catch(e1){
+    if(!state.wj) throw e1;
+    try{ return await withRetry(() => kind === "wj"
+        ? (args === "allowance" ? state.wj.allowance(state.addr, CFG.contract)
+           : state.wj.balanceOf(state.addr))
+        : null, 2); }catch(e2){ throw e1; }
+  }
+}
+/* 等回执：钱包节点抽风时用只读节点按 tx hash 轮询 */
+async function waitTx(tx){
+  try{ return await tx.wait(); }catch(e){
+    const h = tx && tx.hash;
+    if(!h) throw e;
+    for(let i=0;i<120;i++){
+      try{
+        const r = await roProvider().getTransactionReceipt(h);
+        if(r) return r;
+      }catch(_){}
+      await new Promise(r=>setTimeout(r, 3000));
+    }
+    throw e;
+  }
+}
 
 async function readChain(){
   const p = new ethers.JsonRpcProvider(CFG.rpc, CFG.chainId, { staticNetwork:true });
@@ -414,6 +474,8 @@ async function connect(){
   state.addr = await state.signer.getAddress();
   state.c = new ethers.Contract(CFG.contract, ABI, state.signer);
   state.wj = new ethers.Contract(CFG.wj, WJ_ABI, state.signer);
+  state.ro = null; state.cRo = null; state.wjRo = null;
+  roContracts();
   state.connected = true;
   $("wdot").classList.remove("off");
   $("wlabel").textContent = state.addr.slice(0,6) + "…" + state.addr.slice(-4);
@@ -463,10 +525,8 @@ async function checkStatus(){
   const id = state.id;
   // 是否已经在空号名单里
   const inList = UNMINTED.includes(id);
-  const p = new ethers.JsonRpcProvider(CFG.rpc, CFG.chainId, { staticNetwork:true });
-  const c = new ethers.Contract(CFG.contract, ABI, p);
   let owner = null;
-  try{ owner = await c.ownerOf(id); }catch(e){}
+  try{ owner = await withRetry(() => roContracts().c.ownerOf(id), 2); }catch(e){}
   if(owner){
     setStatus("warn", `<b>#${id} 已经被铸掉了</b>（持有人 <span style="font-family:var(--mono)">${owner.slice(0,6)}…${owner.slice(-4)}</span>）。换一个空号吧。`);
     $("mintBtn").disabled = true;
@@ -482,10 +542,11 @@ async function checkStatus(){
     $("mintBtn").disabled = true;
     return;
   }
-  const [wjBal, allow] = await Promise.all([
-    state.wj ? state.wj.balanceOf(state.addr) : Promise.resolve(0n),
-    state.wj ? state.wj.allowance(state.addr, CFG.contract) : Promise.resolve(0n)
-  ]);
+  let wjBal = 0n, allow = 0n, readErr = null;
+  try{
+    const r = await Promise.all([readBoth("wj","balanceOf"), readBoth("wj","allowance")]);
+    wjBal = r[0]; allow = r[1];
+  }catch(e){ readErr = e; }
   const need = ethers.parseEther(String(state.price));
   const balOk = wjBal >= need;
   const allowOk = allow >= need;
@@ -493,9 +554,10 @@ async function checkStatus(){
     WJ 余额 <span style="font-family:var(--mono)">${Number(ethers.formatEther(wjBal)).toFixed(2)}</span>　
     授权额度 <span style="font-family:var(--mono)">${Number(ethers.formatEther(allow)).toFixed(2)}</span>　
     需要 <span style="font-family:var(--mono)">${state.price}</span>`;
-  if(!balOk) html += `<br><span style="color:var(--bad)">WJ 不够，先去做 WJ 或者换号。</span>`;
-  setStatus(balOk ? (allowOk ? "ok" : "warn") : "bad", html);
-  $("mintBtn").disabled = state.busy || !balOk;
+  if(readErr) html += `<br><span style="color:#e0b23c">读不到余额/授权（节点抽风），点铸造会再试一次；还是不行就刷新。</span>`;
+  else if(!balOk) html += `<br><span style="color:var(--bad)">WJ 不够，先去做 WJ 或者换号。</span>`;
+  setStatus(readErr ? "warn" : (balOk ? (allowOk ? "ok" : "warn") : "bad"), html);
+  $("mintBtn").disabled = state.busy || (!readErr && !balOk);
   $("mintBtn").textContent = allowOk ? `铸造 ${state.price} WJ` : `授权并铸造 ${state.price} WJ`;
   $("st1").className = allowOk ? "done" : "now";
   $("st2").className = allowOk ? "now" : "";
@@ -512,12 +574,14 @@ async function doMint(){
   try{
     const id = state.id;
     const need = ethers.parseEther(String(state.price));
-    const allow = await state.wj.allowance(state.addr, CFG.contract);
+    let allow = 0n;
+    try{ allow = await readBoth("wj","allowance"); }
+    catch(e){ allow = 0n; }   // 读不到就当作没授权，直接去 approve
     if(allow < need){
       $("mintBtn").textContent = "第 1 笔：授权中…";
       setStatus("", "正在发起 WJ 授权（approve 30 WJ），在钱包里点确认。");
       const tx1 = await state.wj.approve(CFG.contract, need);
-      await tx1.wait();
+      await waitTx(tx1);
       $("st1").className = "done";
     }
     // 图片就是这一号原本那张原图
@@ -526,7 +590,7 @@ async function doMint(){
     $("mintBtn").textContent = "第 2 笔：写入链上…";
     setStatus("", `正在 mint #${id}（图片 ${out.base64.length} 字符，gas 约 3–6M）。弹层可能较大，耐心等。`);
     const tx2 = await state.c.mint(id, out.base64);
-    await tx2.wait();
+    await waitTx(tx2);
     $("st2").className = "done";
     $("st3").className = "done";
     setStatus("ok", `<b>铸成了！#${id}</b> 已经是你的了。<br>
