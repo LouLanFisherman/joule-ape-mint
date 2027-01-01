@@ -1,11 +1,11 @@
-# 无聊猿补铸通道（656 个空号）
+# 无聊猿补铸通道（468 个空号）
 
-`index.html` + `traits.js` + `img/<编号>.jpg`（656 张原图），纯静态，不用服务器。
+`index.html` + `traits.js` + `img/<编号>.jpg`（原 656 张，现存 468 张有效），纯静态，不用服务器。
 
 ## 为什么能补铸
 
 焦耳链原版无聊猿 `0x6753a24b107Bc92af00a1F9995A6A6fbA6b12B73` 的 `mint(uint256 tokenId, string image)`
-到现在还是 public、非 onlyOwner、没关开关。9344 已铸，656 空缺，缺的号谁都可以补。
+到现在还是 public、非 onlyOwner、没关开关。9532 已铸，468 空缺（2027-01-01 重扫），缺的号谁都可以补。
 合约没有「已 mint 总量上限」限制，唯一硬约束是 `tokenId <= 9999` 且该号未被铸。
 
 ## 一笔 mint 到底做了什么
@@ -20,8 +20,8 @@
 
 ## 页面做了什么
 
-- 656 个空号硬编码（截至 block 6157836 的链上事实），进页面后只扫 `Transfer(0x0, …)` 新日志
-  来剔除已被补掉的号 —— 一次 `getLogs` ~0.7s，比 656 次 `ownerOf`（60s）快很多
+- 468 个空号硬编码（截至 block 8900203 的链上事实），进页面后只扫 `Transfer(0x0, …)` 新日志
+  来剔除已被补掉的号 —— 一次 `getLogs` ~0.7s，比逐号 `ownerOf` 快很多
 - 编号墙点一下 → 展示**这一号原本那张无聊猿原图**（250×250 JPEG）
   + 该号的属性标签（Fur / Background / Clothes / Eyes / Mouth / Hat / Earring）
 - 铸造时 `fetch('img/<id>.jpg')` 读成 base64（约 9–16KB）塞进 `mint()` 第二个参数
@@ -52,7 +52,7 @@ ethers 已下载到 `vendor/ethers.umd.min.js`（6.18，526KB），离线也能�
 
 ## 图片来源
 
-656 张 `img/<id>.jpg` 是从以太坊主网 BAYC 合约（`0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d`）
+468 张有效 `img/<id>.jpg` 是从以太坊主网 BAYC 合约（`0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d`）
 的 `tokenURI(id)` → IPFS 元数据 → `image` 取下的官方原图（631×631 PNG），
 缩到 250×250 后按 JPEG q78 重编码（与链上既存 9,344 张同样的 250×250 JPEG 规格，base64 9–16KB）。
 属性表 `traits.js` 同样来自元数据，用于页面展示。
